@@ -1,5 +1,3 @@
-// Don't put any keys in code. See https://docs.stripe.com/keys-best-practices.
-// Find your keys at https://dashboard.stripe.com/apikeys.
 
 const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
 
@@ -19,13 +17,12 @@ module.exports = async (req, res) => {
 
   if (!process.env.STRIPE_SECRET_KEY) {
     return res.status(500).json({
-      error: "A chave da Stripe não está configurada no servidor."
+      error: "Chave da Stripe não configurada."
     });
   }
 
   try {
-    const items = req.body?.items;
-    const customer = req.body?.customer;
+    const { items, customer } = req.body || {};
 
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({
@@ -71,27 +68,11 @@ module.exports = async (req, res) => {
 
     const session = await stripe.checkout.sessions.create({
       line_items: lineItems,
-
       customer_email: email,
       customer_creation: "always",
-
       billing_address_collection: "auto",
-
-      name_collection: {
-        individual: {
-          enabled: true,
-          optional: true
-        }
-      },
-
-      saved_payment_method_options: {
-        payment_method_save: "enabled"
-      },
-
       mode: "payment",
-      ui_mode: "form",
-
-      integration_identifier: "custom_embedded_web_0001"
+      ui_mode: "form"
     });
 
     return res.status(200).json({
@@ -106,4 +87,3 @@ module.exports = async (req, res) => {
     });
   }
 };
-
