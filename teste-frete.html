@@ -1,0 +1,50 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teste de Frete FURAN</title>
+</head>
+<body>
+  <h2>Teste de frete FURAN</h2>
+
+  <input id="cep" value="01310-100" placeholder="CEP de destino">
+
+  <button onclick="calcular()">Calcular frete</button>
+
+  <pre id="resultado">Aguardando teste...</pre>
+
+  <script>
+    async function calcular() {
+      const resultado = document.getElementById("resultado");
+      resultado.textContent = "Calculando...";
+
+      try {
+        const resposta = await fetch(
+          "/api/melhor-envio/cotacao",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              cep: document.getElementById("cep").value
+            })
+          }
+        );
+
+        const dados = await resposta.json();
+
+        resultado.textContent = JSON.stringify(
+          dados,
+          null,
+          2
+        );
+      } catch (erro) {
+        resultado.textContent = "Erro: " + erro.message;
+      }
+    }
+  </script>
+</body>
+</html>
