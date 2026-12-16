@@ -45,7 +45,7 @@ module.exports = (req, res) => {
     authorizationURL.searchParams.set("state", state);
     authorizationURL.searchParams.set(
       "scope",
-      "ecommerce-shipping"
+      "ecommerce-shipping shipping-calculate"
     );
 
     return res.redirect(authorizationURL.toString());
@@ -58,4 +58,3 @@ module.exports = (req, res) => {
     });
   }
 };
-
