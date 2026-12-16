@@ -1,8 +1,5 @@
 
-// Don't put any keys in code. See https://docs.stripe.com/keys-best-practices.
-// Find your keys at https://dashboard.stripe.com/apikeys.
-
-const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
+const Stripe = require("stripe");
 
 const PRODUCTS = {
   1: {
@@ -20,11 +17,13 @@ module.exports = async (req, res) => {
 
   if (!process.env.STRIPE_SECRET_KEY) {
     return res.status(500).json({
-      error: "A chave da Stripe não está configurada no servidor."
+      error: "A chave da Stripe não está configurada."
     });
   }
 
   try {
+    const stripe = Stripe(process.env.STRIPE_SECRET_KEY);
+
     const items = req.body?.items;
     const customer = req.body?.customer;
 
@@ -71,28 +70,16 @@ module.exports = async (req, res) => {
     }
 
     const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      ui_mode: "embedded",
+      return_url: "https://furanstreet.vercel.app/?pagamento=concluido",
+
       line_items: lineItems,
 
       customer_email: email,
       customer_creation: "always",
 
-      billing_address_collection: "auto",
-
-      name_collection: {
-        individual: {
-          enabled: true,
-          optional: true
-        }
-      },
-
-      saved_payment_method_options: {
-        payment_method_save: "enabled"
-      },
-
-      mode: "payment",
-      ui_mode: "form",
-
-      integration_identifier: "custom_embedded_web_0001"
+      billing_address_collection: "auto"
     });
 
     return res.status(200).json({
