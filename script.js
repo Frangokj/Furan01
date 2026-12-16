@@ -18,7 +18,7 @@ let cart = [];
 
 /* STRIPE */
 
-const STRIPE_PUBLISHABLE_KEY = 'pk_test_51UmzazGoY5M120IFPTo6hwPPtyn8xANFon4JHWBehp8XmPJwaD9d2a83ANAp2YUgygn0zw2ocDNLCZCVAlpff6k100tpbO6g06';
+const STRIPE_PUBLISHABLE_KEY = "pk_test_51UmzazGoY5M120IFPTo6hwPPtyn8xANFon4JHWBehp8XmPJwaD9d2a83ANAp2YUgygn0zw2ocDNLCZCVAlpff6k100tpbO6g06";
 
 let stripeInstance = null;
 let stripeCheckout = null;
@@ -262,78 +262,55 @@ function renderCheckoutSummary() {
 
 /* DADOS DO CLIENTE */
 
-function getFieldValue(...selectors) {
-  for (const selector of selectors) {
-    const field = document.querySelector(selector);
-    if (field) return field.value.trim();
-  }
-
-  return "";
+function getFieldValue(selector) {
+  const field = document.querySelector(selector);
+  return field ? field.value.trim() : "";
 }
 
 function getCustomerData() {
   return {
-    name: getFieldValue(
-      '[name="name"]', "#name", "#customerName"
-    ),
-    email: getFieldValue(
-      '[name="email"]', "#email", "#customerEmail"
-    ),
-    cpf: getFieldValue(
-      '[name="cpf"]', "#cpf", "#customerCPF"
-    ),
-    phone: getFieldValue(
-      '[name="phone"]', "#phone", "#customerPhone"
-    ),
-    cep: getFieldValue(
-      '[name="cep"]', "#cep"
-    ),
-    number: getFieldValue(
-      '[name="number"]', "#number"
-    ),
-    address: getFieldValue(
-      '[name="address"]', "#address"
-    ),
-    complement: getFieldValue(
-      '[name="complement"]', "#complement"
-    ),
-    neighborhood: getFieldValue(
-      '[name="neighborhood"]', "#neighborhood"
-    ),
-    city: getFieldValue(
-      '[name="city"]', "#city"
-    ),
-    state: getFieldValue(
-      '[name="state"]', "#state"
-    )
+    name: getFieldValue("#buyerName"),
+    email: getFieldValue("#buyerEmail"),
+    cpf: getFieldValue("#buyerCPF"),
+    phone: getFieldValue("#buyerPhone"),
+    cep: getFieldValue("#buyerCEP"),
+    number: getFieldValue("#buyerNumber"),
+    address: getFieldValue("#buyerAddress"),
+    complement: getFieldValue("#buyerComplement"),
+    neighborhood: getFieldValue("#buyerNeighborhood"),
+    city: getFieldValue("#buyerCity"),
+    state: getFieldValue("#buyerState")
   };
+}
+
+/* MENSAGEM DE ERRO */
+
+function showCheckoutNotice(message) {
+  const notice = document.getElementById("checkoutNotice");
+  notice.textContent = message;
+  notice.classList.add("visible");
 }
 
 /* INTEGRAÇÃO STRIPE */
 
 async function initializeStripeCheckout() {
-  const notice = document.getElementById("checkoutNotice");
   const paymentContainer = document.getElementById("checkout-form");
+  const notice = document.getElementById("checkoutNotice");
 
   if (stripeLoading || stripeFormMounted) return;
 
   if (!cart.length) {
-    alert("Seu carrinho está vazio.");
+    showCheckoutNotice("Seu carrinho está vazio.");
     return;
   }
 
   if (!paymentContainer) {
-    notice.textContent = "Não encontramos o espaço do formulário de pagamento.";
-    notice.classList.add("visible");
+    showCheckoutNotice("Área de pagamento não encontrada.");
     return;
   }
 
-  if (
-    STRIPE_PUBLISHABLE_KEY.includes("COLOQUE_SUA") ||
-    typeof Stripe === "undefined"
-  ) {
-    notice.textContent = "Configure a chave pública da Stripe antes de continuar.";
-    notice.classList.add("visible");
+  if (typeof Stripe === "undefined") {
+    showCheckoutNotice("A biblioteca da Stripe não carregou.");
     return;
   }
 
@@ -351,8 +328,6 @@ async function initializeStripeCheckout() {
   try {
     stripeInstance = stripeInstance || Stripe(STRIPE_PUBLISHABLE_KEY);
 
-    const customer = getCustomerData();
-
     const response = await fetch("/api/checkout", {
       method: "POST",
       headers: {
@@ -363,16 +338,29 @@ async function initializeStripeCheckout() {
           id: item.id,
           quantity: item.quantity
         })),
-        customer
+        customer: getCustomerData()
       })
     });
 
-    const data = await response.json();
+    const responseText = await response.text();
 
-    if (!response.ok || !data.client_secret) {
+    let data;
+
+    try {
+      data = JSON.parse(responseText);
+    } catch {
       throw new Error(
-        data.error || "Não foi possível iniciar o pagamento."
+        "O servidor não retornou JSON. Resposta: " +
+        responseText.slice(0, 180)
       );
+    }
+
+    if (!response.ok) {
+      throw new Error(data.error || "Erro no servidor.");
+    }
+
+    if (!data.client_secret) {
+      throw new Error("A Stripe não retornou o código da sessão.");
     }
 
     stripeCheckout = stripeInstance.initCheckoutFormSdk({
@@ -391,7 +379,7 @@ async function initializeStripeCheckout() {
     if (loadActionsResult.type !== "success") {
       throw new Error(
         loadActionsResult.error?.message ||
-        "Não foi possível carregar o formulário de pagamento."
+        "Não foi possível carregar o pagamento."
       );
     }
 
@@ -404,33 +392,29 @@ async function initializeStripeCheckout() {
         });
 
         if (result.type === "error") {
-          notice.textContent =
-            result.error?.message || "Não foi possível confirmar o pagamento.";
-          notice.classList.add("visible");
+          showCheckoutNotice(
+            result.error?.message || "Pagamento não confirmado."
+          );
         }
       } catch (error) {
-        notice.textContent =
-          error.message || "Erro ao confirmar o pagamento.";
-        notice.classList.add("visible");
+        showCheckoutNotice(error.message);
       }
     });
 
     stripeFormMounted = true;
 
-    notice.textContent = "Formulário de pagamento carregado.";
-    notice.classList.add("visible");
+    showCheckoutNotice("Formulário de pagamento carregado.");
 
     if (submitButton) {
       submitButton.style.display = "none";
     }
 
   } catch (error) {
-    console.error("Erro na Stripe:", error);
+    console.error("Erro no checkout:", error);
 
-    notice.textContent =
-      error.message || "Ocorreu um erro ao iniciar o pagamento.";
-
-    notice.classList.add("visible");
+    showCheckoutNotice(
+      error.message || "Não foi possível iniciar o pagamento."
+    );
 
     if (submitButton) {
       submitButton.disabled = false;
