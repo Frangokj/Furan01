@@ -1,0 +1,311 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101010">
+<title>FURAN — Streetwear</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="style.css">
+
+<!-- STRIPE -->
+<script src="https://js.stripe.com/dahlia/stripe.js"></script>
+</head>
+
+<body>
+
+<div class="topbar">
+FURAN — A LOJA MAIS INDEPENDENTE DO BRASIL.
+</div>
+
+<header>
+  <div class="header-main">
+    <button class="menu-button" onclick="toggleMenu()">
+      <span></span><span></span><span></span>
+    </button>
+
+    <a href="#" class="logo">FURAN</a>
+
+    <button class="cart-button" onclick="openCart()" aria-label="Abrir carrinho">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true">
+        <circle cx="9" cy="21" r="1"/>
+        <circle cx="20" cy="21" r="1"/>
+        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+      </svg>
+      <span class="cart-count" id="cartCount">0</span>
+    </button>
+  </div>
+
+  <div class="search-area">
+    <form class="search" id="searchForm">
+      <input type="search" id="searchInput" placeholder="O que você está procurando?">
+      <button type="submit">⌕</button>
+    </form>
+  </div>
+</header>
+
+<div class="menu-overlay" id="menuOverlay" onclick="toggleMenu()"></div>
+
+<aside class="side-menu" id="sideMenu">
+  <button class="menu-close" onclick="toggleMenu()">×</button>
+  <h2>FURAN</h2>
+  <a href="#">INÍCIO</a>
+  <a href="#produtos">TODAS AS CAMISAS</a>
+  <a href="#produtos" onclick="setCategory('Novidades')">NOVIDADES</a>
+  <a href="#produtos" onclick="setCategory('Mais vendidos')">MAIS VENDIDOS</a>
+  <a href="#sobre">SOBRE A FURAN</a>
+</aside>
+
+<section class="hero">
+  <div class="hero-content">
+    <small>FURAN — DROP 001</small>
+    <h1>VISTA O QUE<br>TE DEFINE.</h1>
+    <p>A Furan é para quem não precisa seguir padrões.</p>
+    <a href="#produtos" class="primary-btn">EXPLORAR COLEÇÃO</a>
+  </div>
+</section>
+
+<section class="brand-rating" aria-label="Símbolo visual da identidade FURAN">
+  <div class="brand-rating-inner">
+    <div class="brand-stars" aria-hidden="true">
+      <span>★</span>
+      <span>★</span>
+      <span>★</span>
+      <span>★</span>
+    </div>
+    <p>IDENTIDADE • ESTILO • AUTENTICIDADE</p>
+  </div>
+</section>
+
+<section class="benefits">
+  <div class="benefits-track">
+    <div class="benefit">
+      <strong>COMPRA SEGURA</strong>
+      <span>Experiência de compra protegida</span>
+    </div>
+    <div class="benefit">
+      <strong>ESTILO AUTÊNTICO</strong>
+      <span>Identidade em cada peça</span>
+    </div>
+    <div class="benefit">
+      <strong>ENVIO NACIONAL</strong>
+      <span>Consulte as opções de entrega</span>
+    </div>
+    <div class="benefit">
+      <strong>COMPRA SEGURA</strong>
+      <span>Experiência de compra protegida</span>
+    </div>
+    <div class="benefit">
+      <strong>ESTILO AUTÊNTICO</strong>
+      <span>Identidade em cada peça</span>
+    </div>
+    <div class="benefit">
+      <strong>ENVIO NACIONAL</strong>
+      <span>Consulte as opções de entrega</span>
+    </div>
+  </div>
+</section>
+
+<main class="container" id="produtos">
+  <h2 class="section-title">NOSSAS CAMISAS</h2>
+  <p class="section-description">Explore as peças e encontre seu próprio estilo.</p>
+
+  <div class="categories">
+    <button class="category active" onclick="setCategory('Todas')">TODAS</button>
+    <button class="category" onclick="setCategory('Gothic')">GOTHIC</button>
+    <button class="category" onclick="setCategory('Streetwear')">STREETWEAR</button>
+    <button class="category" onclick="setCategory('Novidades')">NOVIDADES</button>
+    <button class="category" onclick="setCategory('Mais vendidos')">MAIS VENDIDOS</button>
+  </div>
+
+  <div class="catalog-header">
+    <p id="resultCount">Exibindo produtos</p>
+    <select id="sortSelect" onchange="renderProducts()">
+      <option value="default">Ordenar por</option>
+      <option value="low">Menor preço</option>
+      <option value="high">Maior preço</option>
+      <option value="name">Nome A-Z</option>
+    </select>
+  </div>
+
+  <div class="products" id="productGrid"></div>
+</main>
+
+<section class="about" id="sobre">
+  <h2>FURAN</h2>
+  <p>
+    Mais do que roupas, uma expressão de identidade.
+    Acreditamos na liberdade de estilo, na independência
+    e na autenticidade de quem não precisa seguir padrões.
+  </p>
+</section>
+
+<footer>
+  <div class="footer-inner">
+    <div>
+      <h3>FURAN</h3>
+      <p>A loja mais independente do Brasil.</p>
+      <p>Identidade, atitude e liberdade.</p>
+    </div>
+
+    <div>
+      <h3>INSTITUCIONAL</h3>
+      <p><a href="#sobre">Sobre a Furan</a></p>
+      <p><a href="#">Privacidade</a></p>
+      <p><a href="#">Trocas e devoluções</a></p>
+    </div>
+
+    <div>
+      <h3>ATENDIMENTO</h3>
+      <p><a href="#">Fale conosco</a></p>
+      <p><a href="#">Envios e entregas</a></p>
+    </div>
+  </div>
+
+  <div class="footer-bottom">
+    © 2026 FURAN. TODOS OS DIREITOS RESERVADOS.
+  </div>
+</footer>
+
+<div class="cart-overlay" id="cartOverlay" onclick="closeCart()"></div>
+
+<aside class="cart-panel" id="cartPanel">
+  <div class="cart-top">
+    <h2>SEU CARRINHO</h2>
+    <button class="close-cart" onclick="closeCart()">×</button>
+  </div>
+
+  <div class="cart-items" id="cartItems"></div>
+
+  <div class="cart-total">
+    <p>
+      <span>Subtotal</span>
+      <strong id="cartTotal">R$ 0,00</strong>
+    </p>
+    <button class="primary-btn" onclick="checkout()">FINALIZAR COMPRA</button>
+  </div>
+</aside>
+
+<!-- CHECKOUT FURAN -->
+<div class="checkout-overlay" id="checkoutOverlay">
+
+  <div class="checkout-box">
+
+    <div class="checkout-header">
+      <div>
+        <small>FURAN — FINALIZAÇÃO</small>
+        <h2>DADOS DA COMPRA</h2>
+      </div>
+
+      <button class="checkout-close" onclick="closeCheckout()">×</button>
+    </div>
+
+    <p class="checkout-description">
+      Preencha seus dados para continuar com seu pedido.
+      Confira as informações antes de prosseguir.
+    </p>
+
+    <form id="checkoutForm">
+
+      <h3 class="checkout-section-title">INFORMAÇÕES PESSOAIS</h3>
+
+      <div class="checkout-field">
+        <label for="buyerName">NOME COMPLETO</label>
+        <input type="text" id="buyerName" placeholder="Ex.: João da Silva" autocomplete="name" required>
+      </div>
+
+      <div class="checkout-field">
+        <label for="buyerEmail">E-MAIL</label>
+        <input type="email" id="buyerEmail" placeholder="seuemail@exemplo.com" autocomplete="email" required>
+      </div>
+
+      <div class="checkout-field">
+        <label for="buyerCPF">CPF</label>
+        <input type="text" id="buyerCPF" placeholder="000.000.000-00" inputmode="numeric" maxlength="14" oninput="formatCPF(this)" required>
+      </div>
+
+      <div class="checkout-field">
+        <label for="buyerPhone">TELEFONE</label>
+        <input type="tel" id="buyerPhone" placeholder="(00) 00000-0000" autocomplete="tel" required>
+      </div>
+
+      <h3 class="checkout-section-title">ENDEREÇO DE ENTREGA</h3>
+
+      <div class="checkout-grid">
+        <div class="checkout-field">
+          <label for="buyerCEP">CEP</label>
+          <input type="text" id="buyerCEP" placeholder="00000-000" inputmode="numeric" maxlength="9" oninput="formatCEP(this)" autocomplete="postal-code" required>
+        </div>
+
+        <div class="checkout-field">
+          <label for="buyerNumber">NÚMERO</label>
+          <input type="text" id="buyerNumber" placeholder="Ex.: 123" required>
+        </div>
+      </div>
+
+      <div class="checkout-field">
+        <label for="buyerAddress">RUA / AVENIDA</label>
+        <input type="text" id="buyerAddress" placeholder="Ex.: Rua das Flores" autocomplete="street-address" required>
+      </div>
+
+      <div class="checkout-field">
+        <label for="buyerComplement">COMPLEMENTO</label>
+        <input type="text" id="buyerComplement" placeholder="Ex.: Casa, apartamento, bloco...">
+      </div>
+
+      <div class="checkout-field">
+        <label for="buyerNeighborhood">BAIRRO</label>
+        <input type="text" id="buyerNeighborhood" placeholder="Ex.: Centro" required>
+      </div>
+
+      <div class="checkout-grid">
+        <div class="checkout-field">
+          <label for="buyerCity">CIDADE</label>
+          <input type="text" id="buyerCity" placeholder="Ex.: São Paulo" autocomplete="address-level2" required>
+        </div>
+
+        <div class="checkout-field">
+          <label for="buyerState">ESTADO</label>
+          <input type="text" id="buyerState" placeholder="Ex.: SP" maxlength="2" autocomplete="address-level1" required>
+        </div>
+      </div>
+
+      <div class="checkout-summary">
+        <h3>RESUMO DO PEDIDO</h3>
+        <div id="checkoutSummary"></div>
+      </div>
+
+      <!-- ÁREA DO FORMULÁRIO DE PAGAMENTO STRIPE -->
+      <div id="stripe-payment-section">
+        <h3 class="checkout-section-title">PAGAMENTO SEGURO</h3>
+        <div id="checkout-form"></div>
+      </div>
+
+      <button type="submit" class="checkout-submit">
+        CONTINUAR PARA PAGAMENTO
+      </button>
+
+      <p class="checkout-security">
+        <span>◆</span> Seus dados devem ser tratados com segurança.
+        Pagamento processado pela Stripe.
+      </p>
+
+      <div class="checkout-notice" id="checkoutNotice"></div>
+
+    </form>
+
+  </div>
+</div>
+
+<!-- CARREGAMENTO DO JAVASCRIPT DA FURAN -->
+<script src="script.js"></script>
+
+</body>
+</html>
