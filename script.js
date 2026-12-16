@@ -25,11 +25,28 @@ let embeddedCheckout = null;
 let stripeFormMounted = false;
 let stripeLoading = false;
 
+/* FRETE */
+
+let shippingOptions = [];
+let selectedShipping = null;
+let shippingLoading = false;
+let lastQuotedCep = "";
+
 function money(value) {
-  return value.toLocaleString("pt-BR", {
+  return Number(value).toLocaleString("pt-BR", {
     style: "currency",
     currency: "BRL"
   });
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
 }
 
 /* PRODUTOS */
@@ -69,12 +86,12 @@ function renderProducts() {
   grid.innerHTML = filtered.map(product => `
     <article class="product reveal">
       <div class="product-image">
-        <img src="${product.image}" alt="${product.name}">
-        ${product.tag ? `<span class="discount">${product.tag}</span>` : ""}
+        <img src="${escapeHTML(product.image)}" alt="${escapeHTML(product.name)}">
+        ${product.tag ? `<span class="discount">${escapeHTML(product.tag)}</span>` : ""}
       </div>
 
       <div class="product-info">
-        <h3>${product.name}</h3>
+        <h3>${escapeHTML(product.name)}</h3>
 
         <div class="price-old">
           ${money(product.oldPrice)}
@@ -181,7 +198,7 @@ function renderCart() {
   container.innerHTML = cart.map(item => `
     <div class="cart-item">
       <div>
-        <h4>${item.name}</h4>
+        <h4>${escapeHTML(item.name)}</h4>
         <p>Quantidade: ${item.quantity}</p>
         <p>${money(item.price * item.quantity)}</p>
       </div>
@@ -240,20 +257,47 @@ function closeCheckout() {
   document.body.classList.remove("checkout-open");
 }
 
+/* RESUMO DO PEDIDO */
+
 function renderCheckoutSummary() {
   const summary = document.getElementById("checkoutSummary");
 
-  const total = cart.reduce(
+  const subtotal = cart.reduce(
     (sum, item) => sum + item.price * item.quantity, 0
+  );
+
+  const shippingHTML = selectedShipping
+    ? `
+      <div class="checkout-product">
+        <span>Frete — ${escapeHTML(selectedShipping.transportadora)} ${escapeHTML(selectedShipping.servico)}</span>
+        <strong>${money(Number(selectedShipping.preco))}</strong>
+      </div>
+    `
+    : `
+      <div class="checkout-product">
+        <span>Frete</span>
+        <strong>A calcular</strong>
+      </div>
+    `;
+
+  const total = subtotal + (
+    selectedShipping ? Number(selectedShipping.preco) : 0
   );
 
   summary.innerHTML = `
     ${cart.map(item => `
       <div class="checkout-product">
-        <span>${item.name} × ${item.quantity}</span>
+        <span>${escapeHTML(item.name)} × ${item.quantity}</span>
         <strong>${money(item.price * item.quantity)}</strong>
       </div>
     `).join("")}
+
+    <div class="checkout-product">
+      <span>Subtotal</span>
+      <strong>${money(subtotal)}</strong>
+    </div>
+
+    ${shippingHTML}
 
     <div class="checkout-total">
       <span>Total do pedido</span>
@@ -261,6 +305,148 @@ function renderCheckoutSummary() {
     </div>
   `;
 }
+
+/* CÁLCULO DE FRETE */
+
+function getCurrentCep() {
+  return document.getElementById("buyerCEP").value.replace(/\D/g, "");
+}
+
+function clearShipping() {
+  shippingOptions = [];
+  selectedShipping = null;
+  lastQuotedCep = "";
+
+  const options = document.getElementById("shippingOptions");
+  const status = document.getElementById("shippingStatus");
+
+  if (options) options.innerHTML = "";
+  if (status) {
+    status.textContent = "O CEP mudou. Calcule o frete novamente.";
+  }
+
+  renderCheckoutSummary();
+}
+
+async function calculateShipping() {
+  if (shippingLoading) return;
+
+  const cep = getCurrentCep();
+  const status = document.getElementById("shippingStatus");
+  const optionsContainer = document.getElementById("shippingOptions");
+  const button = document.getElementById("calculateShipping");
+
+  if (!/^\d{8}$/.test(cep)) {
+    status.textContent = "Digite um CEP válido com 8 números.";
+    return;
+  }
+
+  shippingLoading = true;
+  button.disabled = true;
+  button.textContent = "CALCULANDO...";
+  status.textContent = "Consultando opções de entrega...";
+  optionsContainer.innerHTML = "";
+
+  try {
+    const response = await fetch("/api/melhor-envio/cotacao", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ cep })
+    });
+
+    const text = await response.text();
+    let data;
+
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error("O servidor retornou uma resposta inválida.");
+    }
+
+    if (!response.ok || !data.sucesso || !Array.isArray(data.fretes)) {
+      throw new Error(data.error || "Não foi possível calcular o frete.");
+    }
+
+    if (!data.fretes.length) {
+      throw new Error("Nenhuma opção de entrega encontrada para esse CEP.");
+    }
+
+    shippingOptions = data.fretes;
+    lastQuotedCep = cep;
+
+    optionsContainer.innerHTML = shippingOptions.map((freight, index) => `
+      <label style="
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:12px;
+        padding:14px;
+        border:1px solid #444;
+        border-radius:8px;
+        cursor:pointer;
+      ">
+        <span style="display:flex;align-items:center;gap:10px">
+          <input
+            type="radio"
+            name="shippingChoice"
+            value="${escapeHTML(freight.id)}"
+            ${index === 0 ? "checked" : ""}
+          >
+          <span>
+            <strong>${escapeHTML(freight.transportadora)} — ${escapeHTML(freight.servico)}</strong>
+            <br>
+            <small style="color:#999">
+              Prazo estimado: ${escapeHTML(freight.prazo)} dias
+            </small>
+          </span>
+        </span>
+        <strong>${money(Number(freight.preco))}</strong>
+      </label>
+    `).join("");
+
+    optionsContainer.querySelectorAll('input[name="shippingChoice"]')
+      .forEach(radio => {
+        radio.addEventListener("change", () => {
+          const chosen = shippingOptions.find(
+            item => String(item.id) === radio.value
+          );
+
+          selectedShipping = chosen || null;
+          renderCheckoutSummary();
+        });
+      });
+
+    selectedShipping = shippingOptions[0];
+    status.textContent = "Escolha a opção de entrega desejada.";
+    renderCheckoutSummary();
+
+  } catch (error) {
+    console.error("Erro ao calcular frete:", error);
+    status.textContent = error.message || "Erro ao calcular o frete.";
+    optionsContainer.innerHTML = "";
+    shippingOptions = [];
+    selectedShipping = null;
+    lastQuotedCep = "";
+    renderCheckoutSummary();
+
+  } finally {
+    shippingLoading = false;
+    button.disabled = false;
+    button.textContent = "CALCULAR FRETE";
+  }
+}
+
+document.getElementById("calculateShipping")
+  ?.addEventListener("click", calculateShipping);
+
+document.getElementById("buyerCEP")
+  ?.addEventListener("input", () => {
+    if (getCurrentCep() !== lastQuotedCep) {
+      clearShipping();
+    }
+  });
 
 /* DADOS DO CLIENTE */
 
@@ -315,6 +501,17 @@ async function initializeStripeCheckout() {
     return;
   }
 
+  const cep = getCurrentCep();
+
+  if (
+    !selectedShipping ||
+    lastQuotedCep !== cep ||
+    !/^\d{8}$/.test(cep)
+  ) {
+    showCheckoutNotice("Calcule o frete e escolha uma opção antes de continuar.");
+    return;
+  }
+
   stripeLoading = true;
 
   const submitButton = document.querySelector(
@@ -345,12 +542,14 @@ async function initializeStripeCheckout() {
           id: item.id,
           quantity: item.quantity
         })),
-        customer
+        customer,
+        shipping: {
+          id: selectedShipping.id
+        }
       })
     });
 
     const responseText = await response.text();
-
     let data;
 
     try {
@@ -375,7 +574,6 @@ async function initializeStripeCheckout() {
     });
 
     embeddedCheckout.mount("#checkout-form");
-
     stripeFormMounted = true;
 
     if (submitButton) {
