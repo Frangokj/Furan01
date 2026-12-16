@@ -6,7 +6,7 @@ const products = [
     category: "Gothic",
     price: 89.90,
     oldPrice: 93.98,
-    image: "Camisas/Camisa-001.jpg",
+    image: "Camisa-001.jpg",
     tag: "DROP 001",
     featured: true
   },
