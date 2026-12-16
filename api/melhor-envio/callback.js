@@ -17,14 +17,16 @@ module.exports = async (req, res) => {
     const clientSecret = process.env.MELHORENVIO_SANDBOX_CLIENT_SECRET;
     const userAgent = process.env.MELHORENVIO_USER_AGENT;
 
-    if (
-      !clientId ||
-      !clientSecret ||
-      !userAgent ||
-      !process.env.SUPABASE_URL ||
-      !process.env.SUPABASE_SECRET_KEY
-    ) {
-      throw new Error("Variáveis de ambiente ausentes.");
+    const missing = [];
+
+    if (!clientId) missing.push("MELHORENVIO_SANDBOX_CLIENT_ID");
+    if (!clientSecret) missing.push("MELHORENVIO_SANDBOX_CLIENT_SECRET");
+    if (!userAgent) missing.push("MELHORENVIO_USER_AGENT");
+    if (!process.env.SUPABASE_URL) missing.push("SUPABASE_URL");
+    if (!process.env.SUPABASE_SECRET_KEY) missing.push("SUPABASE_SECRET_KEY");
+
+    if (missing.length > 0) {
+      throw new Error("Variáveis ausentes: " + missing.join(", "));
     }
 
     const { code, state, error } = req.query;
@@ -162,4 +164,3 @@ module.exports = async (req, res) => {
     );
   }
 };
-
