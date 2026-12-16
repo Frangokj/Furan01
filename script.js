@@ -21,27 +21,9 @@ let cart = [];
 const STRIPE_PUBLISHABLE_KEY = "pk_test_51UmzazGoY5M120IFPTo6hwPPtyn8xANFon4JHWBehp8XmPJwaD9d2a83ANAp2YUgygn0zw2ocDNLCZCVAlpff6k100tpbO6g06";
 
 let stripeInstance = null;
-let stripeCheckout = null;
+let embeddedCheckout = null;
 let stripeFormMounted = false;
 let stripeLoading = false;
-let stripeActions = null;
-
-const stripeAppearance = {
-  theme: "night",
-  inputs: "spaced",
-  labels: "floating",
-  variables: {
-    borderRadius: "4px",
-    colorBackground: "#ffffff",
-    colorDanger: "#df1b41",
-    colorPrimary: "#0570de",
-    colorSuccess: "#00c853",
-    colorText: "#30313d",
-    fontFamily: "default",
-    fontSizeBase: "16px",
-    spacingUnit: "4px"
-  }
-};
 
 function money(value) {
   return value.toLocaleString("pt-BR", {
@@ -234,6 +216,26 @@ function checkout() {
 }
 
 function closeCheckout() {
+  if (embeddedCheckout) {
+    embeddedCheckout.destroy();
+    embeddedCheckout = null;
+  }
+
+  stripeFormMounted = false;
+
+  const paymentContainer = document.getElementById("checkout-form");
+  if (paymentContainer) paymentContainer.innerHTML = "";
+
+  const submitButton = document.querySelector(
+    '#checkoutForm button[type="submit"]'
+  );
+
+  if (submitButton) {
+    submitButton.disabled = false;
+    submitButton.style.display = "";
+    submitButton.textContent = "CONTINUAR PARA PAGAMENTO";
+  }
+
   document.getElementById("checkoutOverlay").classList.remove("open");
   document.body.classList.remove("checkout-open");
 }
@@ -291,11 +293,10 @@ function showCheckoutNotice(message) {
   notice.classList.add("visible");
 }
 
-/* INTEGRAÇÃO STRIPE */
+/* STRIPE EMBEDDED CHECKOUT */
 
 async function initializeStripeCheckout() {
   const paymentContainer = document.getElementById("checkout-form");
-  const notice = document.getElementById("checkoutNotice");
 
   if (stripeLoading || stripeFormMounted) return;
 
@@ -326,6 +327,12 @@ async function initializeStripeCheckout() {
   }
 
   try {
+    const customer = getCustomerData();
+
+    if (!customer.email) {
+      throw new Error("Informe seu e-mail.");
+    }
+
     stripeInstance = stripeInstance || Stripe(STRIPE_PUBLISHABLE_KEY);
 
     const response = await fetch("/api/checkout", {
@@ -338,7 +345,7 @@ async function initializeStripeCheckout() {
           id: item.id,
           quantity: item.quantity
         })),
-        customer: getCustomerData()
+        customer
       })
     });
 
@@ -350,7 +357,7 @@ async function initializeStripeCheckout() {
       data = JSON.parse(responseText);
     } catch {
       throw new Error(
-        "O servidor não retornou JSON. Resposta: " +
+        "O servidor não retornou JSON: " +
         responseText.slice(0, 180)
       );
     }
@@ -363,51 +370,19 @@ async function initializeStripeCheckout() {
       throw new Error("A Stripe não retornou o código da sessão.");
     }
 
-    stripeCheckout = stripeInstance.initCheckoutFormSdk({
-      clientSecret: data.client_secret,
-      appearance: stripeAppearance
+    embeddedCheckout = await stripeInstance.initEmbeddedCheckout({
+      fetchClientSecret: async () => data.client_secret
     });
 
-    const checkoutFormStripe = stripeCheckout.createForm({
-      layout: "expanded"
-    });
-
-    checkoutFormStripe.mount("#checkout-form");
-
-    const loadActionsResult = await stripeCheckout.loadActions();
-
-    if (loadActionsResult.type !== "success") {
-      throw new Error(
-        loadActionsResult.error?.message ||
-        "Não foi possível carregar o pagamento."
-      );
-    }
-
-    stripeActions = loadActionsResult.actions;
-
-    checkoutFormStripe.on("confirm", async (event) => {
-      try {
-        const result = await stripeActions.confirm({
-          formConfirmEvent: event
-        });
-
-        if (result.type === "error") {
-          showCheckoutNotice(
-            result.error?.message || "Pagamento não confirmado."
-          );
-        }
-      } catch (error) {
-        showCheckoutNotice(error.message);
-      }
-    });
+    embeddedCheckout.mount("#checkout-form");
 
     stripeFormMounted = true;
-
-    showCheckoutNotice("Formulário de pagamento carregado.");
 
     if (submitButton) {
       submitButton.style.display = "none";
     }
+
+    showCheckoutNotice("Pagamento carregado com sucesso.");
 
   } catch (error) {
     console.error("Erro no checkout:", error);
