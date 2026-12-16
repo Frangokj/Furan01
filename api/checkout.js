@@ -26,6 +26,7 @@ module.exports = async (req, res) => {
 
     const items = req.body?.items;
     const customer = req.body?.customer;
+    const shipping = req.body?.shipping;
 
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({
@@ -69,6 +70,91 @@ module.exports = async (req, res) => {
       });
     }
 
+    // Validar CEP
+    const cep = String(customer?.cep || "").replace(/\D/g, "");
+
+    if (!/^\d{8}$/.test(cep)) {
+      return res.status(400).json({
+        error: "CEP inválido."
+      });
+    }
+
+    // Validar escolha do frete
+    if (
+      !shipping ||
+      shipping.id === undefined ||
+      shipping.id === null
+    ) {
+      return res.status(400).json({
+        error: "Escolha uma opção de frete."
+      });
+    }
+
+    // Consultar novamente o Melhor Envio pelo endpoint da loja
+    const quoteResponse = await fetch(
+      "https://furanstreet.vercel.app/api/melhor-envio/cotacao",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ cep })
+      }
+    );
+
+    const quoteText = await quoteResponse.text();
+
+    let quoteData;
+
+    try {
+      quoteData = JSON.parse(quoteText);
+    } catch {
+      throw new Error("Não foi possível validar o frete.");
+    }
+
+    if (!quoteResponse.ok || !quoteData.sucesso || !Array.isArray(quoteData.fretes)) {
+      throw new Error("Não foi possível atualizar as opções de frete. Tente novamente.");
+    }
+
+    // Encontrar o serviço escolhido na cotação atualizada
+    const selectedFreight = quoteData.fretes.find(
+      freight => String(freight.id) === String(shipping.id)
+    );
+
+    if (!selectedFreight) {
+      return res.status(400).json({
+        error: "Essa opção de frete não está mais disponível. Calcule novamente."
+      });
+    }
+
+    const freightPrice = Number(selectedFreight.preco);
+    const freightCents = Math.round(freightPrice * 100);
+
+    if (
+      !Number.isFinite(freightPrice) ||
+      freightPrice <= 0 ||
+      !Number.isSafeInteger(freightCents)
+    ) {
+      throw new Error("O valor do frete retornou inválido.");
+    }
+
+    const freightName = [
+      "Frete",
+      selectedFreight.transportadora,
+      selectedFreight.servico
+    ].filter(Boolean).join(" — ");
+
+    lineItems.push({
+      price_data: {
+        currency: "brl",
+        product_data: {
+          name: freightName
+        },
+        unit_amount: freightCents
+      },
+      quantity: 1
+    });
+
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       ui_mode: "embedded",
@@ -90,7 +176,7 @@ module.exports = async (req, res) => {
     console.error("Erro no checkout:", error.message);
 
     return res.status(500).json({
-      error: "Não foi possível iniciar o pagamento."
+      error: error.message || "Não foi possível iniciar o pagamento."
     });
   }
 };
