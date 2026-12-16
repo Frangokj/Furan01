@@ -12,8 +12,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
 <link rel="stylesheet" href="style.css">
-
-<!-- STRIPE EMBEDDED CHECKOUT -->
 <script src="https://js.stripe.com/v3/"></script>
 </head>
 
@@ -249,6 +247,22 @@ FURAN — A LOJA MAIS INDEPENDENTE DO BRASIL.
           <input type="text" id="buyerNumber" placeholder="Ex.: 123" required>
         </div>
       </div>
+
+      <!-- NOVA ÁREA DE COTAÇÃO DE FRETE -->
+      <div class="checkout-field" id="shippingSection">
+
+        <button type="button" id="calculateShipping" class="checkout-submit">
+          CALCULAR FRETE
+        </button>
+
+        <p id="shippingStatus" style="font-size:13px;color:#999;margin-top:10px">
+          Informe seu CEP para consultar PAC e SEDEX.
+        </p>
+
+        <div id="shippingOptions" style="display:grid;gap:10px;margin-top:12px"></div>
+
+      </div>
+      <!-- FIM DA ÁREA DE FRETE -->
 
       <div class="checkout-field">
         <label for="buyerAddress">RUA / AVENIDA</label>
