@@ -4,7 +4,12 @@ const Stripe = require("stripe");
 const PRODUCTS = {
   1: {
     name: "Pomba Gira — Gótico Streetwear",
-    price: 8990
+    prices: {
+      P: 8990,
+      M: 8990,
+      G: 8990,
+      GG: 9490
+    }
   }
 };
 
@@ -37,6 +42,7 @@ module.exports = async (req, res) => {
     const lineItems = items.map(item => {
       const product = PRODUCTS[item.id];
       const quantity = Number(item.quantity);
+      const size = String(item.size || "").toUpperCase();
 
       if (
         !product ||
@@ -47,13 +53,19 @@ module.exports = async (req, res) => {
         throw new Error("Produto ou quantidade inválida.");
       }
 
+      if (!Object.prototype.hasOwnProperty.call(product.prices, size)) {
+        throw new Error("Selecione um tamanho válido para o produto.");
+      }
+
+      const price = product.prices[size];
+
       return {
         price_data: {
           currency: "brl",
           product_data: {
-            name: product.name
+            name: `${product.name} — Tam. ${size}`
           },
-          unit_amount: product.price
+          unit_amount: price
         },
         quantity
       };
@@ -112,8 +124,14 @@ module.exports = async (req, res) => {
       throw new Error("Não foi possível validar o frete.");
     }
 
-    if (!quoteResponse.ok || !quoteData.sucesso || !Array.isArray(quoteData.fretes)) {
-      throw new Error("Não foi possível atualizar as opções de frete. Tente novamente.");
+    if (
+      !quoteResponse.ok ||
+      !quoteData.sucesso ||
+      !Array.isArray(quoteData.fretes)
+    ) {
+      throw new Error(
+        "Não foi possível atualizar as opções de frete. Tente novamente."
+      );
     }
 
     // Encontrar o serviço escolhido na cotação atualizada
