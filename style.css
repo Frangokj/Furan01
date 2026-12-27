@@ -909,3 +909,69 @@ body.checkout-open {
     gap: 0;
   }
 }
+/* SELETOR DE TAMANHOS FURAN */
+
+.size-selector {
+  margin-top: 17px;
+  margin-bottom: 5px;
+}
+
+.size-title {
+  display: block;
+  color: #aaa;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  margin-bottom: 11px;
+}
+
+.size-options {
+  display: flex;
+  gap: 9px;
+}
+
+.size-btn {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  background: #181818;
+  border: 1px solid #414141;
+  color: #eee;
+  font-size: 12px;
+  font-weight: 800;
+  transition: .2s ease;
+}
+
+.size-btn:hover {
+  border-color: var(--red);
+  color: white;
+}
+
+.size-btn.active {
+  background: var(--red);
+  border-color: var(--red);
+  color: white;
+  box-shadow: 0 0 12px rgba(169, 30, 37, .2);
+}
+
+.size-note {
+  display: block;
+  color: #777;
+  font-size: 9px;
+  margin-top: 9px;
+}
+
+.size-btn:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+
+@media(max-width: 600px) {
+  .size-btn {
+    height: 40px;
+  }
+
+  .size-options {
+    gap: 7px;
+  }
+}
