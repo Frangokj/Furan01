@@ -25,29 +25,37 @@ module.exports = async (req, res) => {
     if (!process.env.SUPABASE_URL) missing.push("SUPABASE_URL");
     if (!process.env.SUPABASE_SECRET_KEY) missing.push("SUPABASE_SECRET_KEY");
 
-    if (missing.length > 0) {
+    if (missing.length) {
       throw new Error("Variáveis ausentes: " + missing.join(", "));
     }
 
     const { code, state, error } = req.query;
 
     if (error) {
+      console.error("AUTORIZAÇÃO RECUSADA:", error);
+
       return res.status(400).send(
-        "A autorização do Melhor Envio não foi concluída."
+        "O Melhor Envio recusou a autorização. Verifique as permissões."
       );
     }
 
-    if (!code || !state || typeof state !== "string") {
+    if (
+      typeof code !== "string" ||
+      typeof state !== "string"
+    ) {
       return res.status(400).send(
         "Código ou estado de autorização ausente."
       );
     }
 
-    const [payload, receivedSignature] = state.split(".");
+    // Validar assinatura do state
+    const parts = state.split(".");
 
-    if (!payload || !receivedSignature) {
+    if (parts.length !== 2) {
       return res.status(400).send("Estado inválido.");
     }
+
+    const [payload, receivedSignature] = parts;
 
     const expectedSignature = crypto
       .createHmac("sha256", clientSecret)
@@ -61,57 +69,101 @@ module.exports = async (req, res) => {
       received.length !== expected.length ||
       !crypto.timingSafeEqual(received, expected)
     ) {
-      return res.status(400).send("Assinatura inválida.");
+      console.error("CALLBACK: assinatura do state inválida.");
+
+      return res.status(400).send(
+        "Assinatura inválida. Confira a configuração da autorização."
+      );
     }
 
-    const stateData = JSON.parse(
-      Buffer.from(payload, "base64url").toString("utf8")
-    );
+    // Validar conteúdo do state
+    let stateData;
 
-    const age = Date.now() - stateData.timestamp;
+    try {
+      stateData = JSON.parse(
+        Buffer.from(payload, "base64url").toString("utf8")
+      );
+    } catch {
+      return res.status(400).send("Conteúdo do state inválido.");
+    }
+
+    const age = Date.now() - Number(stateData.timestamp);
 
     if (
       !stateData.timestamp ||
+      !Number.isFinite(age) ||
       age < -60000 ||
       age > 10 * 60 * 1000
     ) {
       return res.status(400).send(
-        "A autorização expirou. Tente novamente."
+        "A autorização expirou. Inicie a conexão novamente."
       );
     }
 
-    const tokenResponse = await fetch(
-      "https://sandbox.melhorenvio.com.br/oauth/token",
-      {
-        method: "POST",
-        headers: {
-          "Accept": "application/json",
-          "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": userAgent
-        },
-        body: new URLSearchParams({
-          grant_type: "authorization_code",
-          client_id: clientId,
-          client_secret: clientSecret,
-          redirect_uri: CALLBACK,
-          code: String(code)
-        })
-      }
-    );
+    // Trocar código de autorização por token
+    let tokenResponse;
+    let tokenText;
 
-    const tokenData = await tokenResponse.json();
+    try {
+      tokenResponse = await fetch(
+        "https://sandbox.melhorenvio.com.br/oauth/token",
+        {
+          method: "POST",
+          headers: {
+            "Accept": "application/json",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": userAgent
+          },
+          body: new URLSearchParams({
+            grant_type: "authorization_code",
+            client_id: clientId,
+            client_secret: clientSecret,
+            redirect_uri: CALLBACK,
+            code
+          }),
+          signal: AbortSignal.timeout(20000)
+        }
+      );
+
+      tokenText = await tokenResponse.text();
+
+    } catch (fetchError) {
+      console.error("FALHA NA CONEXÃO DO TOKEN:", {
+        message: fetchError.message,
+        cause: fetchError.cause?.message,
+        code: fetchError.cause?.code
+      });
+
+      throw new Error("Falha de conexão ao solicitar token.");
+    }
+
+    let tokenData;
+
+    try {
+      tokenData = JSON.parse(tokenText);
+    } catch {
+      console.error(
+        "RESPOSTA INVÁLIDA DO TOKEN:",
+        tokenResponse.status
+      );
+
+      throw new Error("O Melhor Envio retornou uma resposta inválida.");
+    }
 
     if (!tokenResponse.ok || !tokenData.access_token) {
-      console.error(
-        "Erro ao obter token:",
-        tokenData.error || tokenResponse.status
-      );
+      console.error("ERRO NA TROCA DO TOKEN:", {
+        status: tokenResponse.status,
+        error: tokenData.error,
+        description: tokenData.error_description
+      });
 
-      return res.status(502).send(
-        "Não foi possível obter o token do Melhor Envio."
+      throw new Error(
+        "Falha ao obter token. HTTP " + tokenResponse.status +
+        ". " + (tokenData.error_description || tokenData.error || "Confira Client ID, Secret e Callback.")
       );
     }
 
+    // Conectar ao Supabase
     const supabase = createClient(
       process.env.SUPABASE_URL,
       process.env.SUPABASE_SECRET_KEY
@@ -135,7 +187,8 @@ module.exports = async (req, res) => {
       .maybeSingle();
 
     if (searchError) {
-      throw searchError;
+      console.error("ERRO AO CONSULTAR SUPABASE:", searchError.message);
+      throw new Error("Não foi possível consultar os tokens no banco.");
     }
 
     const saveResult = existing
@@ -148,19 +201,19 @@ module.exports = async (req, res) => {
           .insert(tokens);
 
     if (saveResult.error) {
-      throw saveResult.error;
+      console.error("ERRO AO SALVAR TOKEN:", saveResult.error.message);
+      throw new Error("Não foi possível salvar o token no banco.");
     }
 
-    return res.redirect(
-      302,
-      "/?melhor_envio=conectado"
-    );
+    console.log("MELHOR ENVIO CONECTADO COM SUCESSO.");
+
+    return res.redirect(302, "/?melhor_envio=conectado");
 
   } catch (err) {
-    console.error("Erro no callback:", err.message);
+    console.error("ERRO NO CALLBACK:", err.message);
 
     return res.status(500).send(
-      "Erro ao concluir a conexão com o Melhor Envio."
+      "Erro ao concluir a conexão: " + err.message
     );
   }
 };
