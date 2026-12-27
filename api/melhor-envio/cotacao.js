@@ -51,45 +51,62 @@ module.exports = async (req, res) => {
       throw new Error("User-Agent não configurado.");
     }
 
-    const response = await fetch(
-      "https://sandbox.melhorenvio.com.br/api/v2/me/shipment/calculate",
-      {
-        method: "POST",
-        headers: {
-          "Accept": "application/json",
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token.access_token}`,
-          "User-Agent": userAgent
-        },
-        body: JSON.stringify({
-          from: {
-            postal_code: "39705000"
+    let response;
+
+    try {
+      response = await fetch(
+        "https://sandbox.melhorenvio.com.br/api/v2/me/shipment/calculate",
+        {
+          method: "POST",
+          headers: {
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token.access_token}`,
+            "User-Agent": userAgent
           },
-          to: {
-            postal_code: cep
-          },
-          volumes: [
-            {
-              width: 30,
-              height: 8,
-              length: 35,
-              weight: 0.4,
-              insurance: 89.90
+          body: JSON.stringify({
+            from: {
+              postal_code: "39705000"
+            },
+            to: {
+              postal_code: cep
+            },
+            volumes: [
+              {
+                width: 30,
+                height: 8,
+                length: 35,
+                weight: 0.4,
+                insurance: 89.90
+              }
+            ],
+            options: {
+              receipt: false,
+              own_hand: false
             }
-          ],
-          options: {
-            receipt: false,
-            own_hand: false
-          }
-        })
-      }
-    );
+          }),
+          signal: AbortSignal.timeout(20000)
+        }
+      );
+    } catch (fetchError) {
+      console.error("FALHA NA CONEXÃO COM MELHOR ENVIO:", {
+        name: fetchError.name,
+        message: fetchError.message,
+        cause: fetchError.cause?.message,
+        code: fetchError.cause?.code
+      });
+
+      return res.status(502).json({
+        error: "Falha na conexão com o Melhor Envio.",
+        detalhe: fetchError.cause?.code || fetchError.message
+      });
+    }
 
     const result = await response.json();
 
     if (!response.ok) {
       console.error(
-        "Erro na cotação:",
+        "ERRO RETORNADO PELO MELHOR ENVIO:",
         response.status,
         JSON.stringify(result)
       );
@@ -118,11 +135,16 @@ module.exports = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Erro na cotacao:", error.message);
+    console.error("ERRO COMPLETO NA COTACAO:", {
+      name: error.name,
+      message: error.message,
+      cause: error.cause?.message,
+      code: error.cause?.code,
+      stack: error.stack
+    });
 
     return res.status(500).json({
       error: "Erro interno ao calcular o frete."
     });
   }
 };
-
