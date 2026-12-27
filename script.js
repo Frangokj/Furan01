@@ -15,6 +15,15 @@ const products = [
 let category = "Todas";
 let searchTerm = "";
 let cart = [];
+let selectedSizes = {};
+
+/* TAMANHOS */
+
+const sizes = ["P", "M", "G", "GG"];
+
+function getProductPrice(product, size) {
+  return Number((product.price + (size === "GG" ? 5 : 0)).toFixed(2));
+}
 
 /* STRIPE */
 
@@ -83,32 +92,65 @@ function renderProducts() {
     return;
   }
 
-  grid.innerHTML = filtered.map(product => `
-    <article class="product reveal">
-      <div class="product-image">
-        <img src="${escapeHTML(product.image)}" alt="${escapeHTML(product.name)}">
-        ${product.tag ? `<span class="discount">${escapeHTML(product.tag)}</span>` : ""}
-      </div>
+  grid.innerHTML = filtered.map(product => {
+    const selectedSize = selectedSizes[product.id] || "";
+    const price = selectedSize
+      ? getProductPrice(product, selectedSize)
+      : product.price;
 
-      <div class="product-info">
-        <h3>${escapeHTML(product.name)}</h3>
-
-        <div class="price-old">
-          ${money(product.oldPrice)}
+    return `
+      <article class="product reveal">
+        <div class="product-image">
+          <img src="${escapeHTML(product.image)}" alt="${escapeHTML(product.name)}">
+          ${product.tag ? `<span class="discount">${escapeHTML(product.tag)}</span>` : ""}
         </div>
 
-        <p class="pix">
-          ${money(product.price)} no Pix
-        </p>
+        <div class="product-info">
+          <h3>${escapeHTML(product.name)}</h3>
 
-        <button class="buy-btn" onclick="addToCart(${product.id})">
-          ADICIONAR AO CARRINHO
-        </button>
-      </div>
-    </article>
-  `).join("");
+          <div class="price-old">
+            ${money(product.oldPrice)}
+          </div>
+
+          <p class="pix" id="product-price-${product.id}">
+            ${money(price)} no Pix
+          </p>
+
+          <div class="size-selector">
+            <span class="size-title">ESCOLHA SEU TAMANHO</span>
+
+            <div class="size-options">
+              ${sizes.map(size => `
+                <button
+                  type="button"
+                  class="size-btn ${selectedSize === size ? "active" : ""}"
+                  onclick="selectProductSize(${product.id}, '${size}')"
+                  aria-pressed="${selectedSize === size}"
+                >
+                  ${size}
+                </button>
+              `).join("")}
+            </div>
+
+            <small class="size-note">GG possui acréscimo de R$ 5,00</small>
+          </div>
+
+          <button class="buy-btn" onclick="addToCart(${product.id})">
+            ADICIONAR AO CARRINHO
+          </button>
+        </div>
+      </article>
+    `;
+  }).join("");
 
   initReveal();
+}
+
+function selectProductSize(id, size) {
+  if (!sizes.includes(size)) return;
+
+  selectedSizes[id] = size;
+  renderProducts();
 }
 
 /* CATEGORIAS */
@@ -156,20 +198,39 @@ function addToCart(id) {
   const product = products.find(p => p.id === id);
   if (!product) return;
 
-  const existing = cart.find(item => item.id === id);
+  const size = selectedSizes[id];
+
+  if (!size) {
+    alert("Escolha um tamanho antes de adicionar ao carrinho.");
+    return;
+  }
+
+  const price = getProductPrice(product, size);
+
+  const existing = cart.find(
+    item => item.id === id && item.size === size
+  );
 
   if (existing) {
     existing.quantity++;
   } else {
-    cart.push({...product, quantity:1});
+    cart.push({
+      ...product,
+      size,
+      price,
+      quantity: 1
+    });
   }
 
   renderCart();
   openCart();
 }
 
-function removeFromCart(id) {
-  cart = cart.filter(item => item.id !== id);
+function removeFromCart(id, size) {
+  cart = cart.filter(
+    item => !(item.id === id && item.size === size)
+  );
+
   renderCart();
 }
 
@@ -199,10 +260,11 @@ function renderCart() {
     <div class="cart-item">
       <div>
         <h4>${escapeHTML(item.name)}</h4>
+        <p>Tamanho: ${escapeHTML(item.size)}</p>
         <p>Quantidade: ${item.quantity}</p>
         <p>${money(item.price * item.quantity)}</p>
       </div>
-      <button onclick="removeFromCart(${item.id})">REMOVER</button>
+      <button onclick="removeFromCart(${item.id}, '${item.size}')">REMOVER</button>
     </div>
   `).join("");
 }
@@ -287,7 +349,7 @@ function renderCheckoutSummary() {
   summary.innerHTML = `
     ${cart.map(item => `
       <div class="checkout-product">
-        <span>${escapeHTML(item.name)} × ${item.quantity}</span>
+        <span>${escapeHTML(item.name)} — Tam. ${escapeHTML(item.size)} × ${item.quantity}</span>
         <strong>${money(item.price * item.quantity)}</strong>
       </div>
     `).join("")}
@@ -307,6 +369,8 @@ function renderCheckoutSummary() {
 }
 
 /* CÁLCULO DE FRETE */
+
+/* MANTIDO COMO ESTAVA NO SEU CÓDIGO */
 
 function getCurrentCep() {
   return document.getElementById("buyerCEP").value.replace(/\D/g, "");
@@ -540,7 +604,8 @@ async function initializeStripeCheckout() {
       body: JSON.stringify({
         items: cart.map(item => ({
           id: item.id,
-          quantity: item.quantity
+          quantity: item.quantity,
+          size: item.size
         })),
         customer,
         shipping: {
