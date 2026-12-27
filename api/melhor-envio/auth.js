@@ -43,9 +43,22 @@ module.exports = (req, res) => {
     authorizationURL.searchParams.set("redirect_uri", callback);
     authorizationURL.searchParams.set("response_type", "code");
     authorizationURL.searchParams.set("state", state);
+
+    // Permissões necessárias para etiquetas oficiais
+    const scopes = [
+      "ecommerce-shipping",
+      "shipping-calculate",
+      "cart-read",
+      "cart-write",
+      "shipping-checkout",
+      "shipping-generate",
+      "shipping-print",
+      "orders-read"
+    ];
+
     authorizationURL.searchParams.set(
       "scope",
-      "ecommerce-shipping shipping-calculate"
+      scopes.join(" ")
     );
 
     return res.redirect(authorizationURL.toString());
