@@ -1,4 +1,3 @@
-
 const Stripe = require("stripe");
 const crypto = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
@@ -50,9 +49,10 @@ module.exports = async (req, res) => {
       });
     }
 
-    // Validar dados do cliente
+    // Dados do cliente
     const name = String(customer?.name || "").trim();
     const email = String(customer?.email || "").trim();
+    const cpf = String(customer?.cpf || "").replace(/\D/g, "");
     const phone = String(customer?.phone || "").trim();
     const cep = String(customer?.cep || "").replace(/\D/g, "");
     const address = String(customer?.address || "").trim();
@@ -69,11 +69,15 @@ module.exports = async (req, res) => {
       });
     }
 
-    if (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    ) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({
         error: "E-mail inválido."
+      });
+    }
+
+    if (!/^\d{11}$/.test(cpf)) {
+      return res.status(400).json({
+        error: "Informe um CPF válido com 11 números."
       });
     }
 
@@ -217,6 +221,7 @@ module.exports = async (req, res) => {
 
         cliente_nome: name,
         cliente_email: email,
+        cliente_cpf: cpf,
         cliente_telefone: phone,
 
         cliente_cep: cep,
