@@ -1,5 +1,3 @@
-const { createClient } = require("@supabase/supabase-js");
-const { verifySession } = require("../admin/_auth");
 
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
@@ -10,13 +8,17 @@ module.exports = async (req, res) => {
     });
   }
 
-  if (!verifySession(req)) {
-    return res.status(401).json({
-      error: "Acesso não autorizado."
-    });
-  }
-
   try {
+    const { verifySession } = require("../admin/_auth");
+
+    if (!verifySession(req)) {
+      return res.status(401).json({
+        error: "Acesso não autorizado."
+      });
+    }
+
+    const { createClient } = require("@supabase/supabase-js");
+
     const pedidoId = Number(req.body?.pedido_id);
 
     if (!Number.isSafeInteger(pedidoId) || pedidoId <= 0) {
@@ -40,9 +42,7 @@ module.exports = async (req, res) => {
       "ME_FROM_CITY"
     ];
 
-    const missing = requiredEnv.filter(
-      key => !process.env[key]
-    );
+    const missing = requiredEnv.filter(key => !process.env[key]);
 
     if (missing.length) {
       return res.status(500).json({
@@ -94,9 +94,7 @@ module.exports = async (req, res) => {
       });
     }
 
-    const itens = Array.isArray(pedido.itens)
-      ? pedido.itens
-      : [];
+    const itens = Array.isArray(pedido.itens) ? pedido.itens : [];
 
     if (!itens.length) {
       return res.status(400).json({
@@ -130,15 +128,13 @@ module.exports = async (req, res) => {
       0
     );
 
-    const tokenResult = await supabase
+    const { data: token, error: tokenError } = await supabase
       .from("melhor_envio_tokens")
       .select("access_token, expires_at")
       .limit(1)
       .maybeSingle();
 
-    if (tokenResult.error) throw tokenResult.error;
-
-    const token = tokenResult.data;
+    if (tokenError) throw tokenError;
 
     if (!token?.access_token) {
       return res.status(401).json({
@@ -160,7 +156,6 @@ module.exports = async (req, res) => {
 
     const payload = {
       service: freteId,
-
       from: {
         name: process.env.ME_FROM_NAME,
         email: process.env.ME_FROM_EMAIL,
@@ -173,7 +168,6 @@ module.exports = async (req, res) => {
         postal_code: document(process.env.ME_FROM_POSTAL_CODE),
         state_abbr: "MG"
       },
-
       to: {
         name: pedido.cliente_nome,
         email: pedido.cliente_email,
@@ -188,9 +182,7 @@ module.exports = async (req, res) => {
         country_id: "BR",
         state_abbr: pedido.cliente_estado
       },
-
       products,
-
       volumes: [
         {
           width: 30,
@@ -199,7 +191,6 @@ module.exports = async (req, res) => {
           weight: 0.4
         }
       ],
-
       options: {
         platform: "FURAN",
         insurance_value: Number((totalProdutos / 100).toFixed(2)),
@@ -245,8 +236,6 @@ module.exports = async (req, res) => {
     const cartId = result.id;
 
     if (!cartId) {
-      console.error("RESPOSTA SEM ID:", result);
-
       return res.status(502).json({
         error: "O Melhor Envio não retornou o ID do envio."
       });
